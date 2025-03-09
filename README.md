@@ -120,3 +120,4 @@ I (10299) wifi station: Failed to connect to SSID:myssid, password:mypassword
 
 For any technical queries, please open an [issue](https://github.com/espressif/esp-idf/issues) on GitHub. We will get back to you soon.
 # firebase_esp_idf
+# firebase_esp_idf

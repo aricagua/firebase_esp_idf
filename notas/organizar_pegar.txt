@@ -1,0 +1,873 @@
+// Añadir estas estructuras después de las definiciones existentes
+typedef struct {
+    char cedula[20];
+    bool admin;
+} trabajador_data_t;
+
+// Función para verificar si existe el ID y obtener datos del trabajador
+esp_err_t get_worker_data(const char* worker_id, trabajador_data_t* worker_data) {
+    char url[512];
+    snprintf(url, sizeof(url), "%s/trabajadores/%s.json", FIREBASE_DATABASE_URL, worker_id);
+    
+    esp_http_client_config_t config = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .timeout_ms = 10000,
+        .skip_cert_common_name_check = true,
+        .event_handler = _http_event_handler,
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) {
+        ESP_LOGE(TAG, "Failed to initialize HTTP client");
+        return ESP_FAIL;
+    }
+
+    esp_err_t err = esp_http_client_perform(client);
+    if (err == ESP_OK) {
+        int status_code = esp_http_client_get_status_code(client);
+        if (status_code == 200) {
+            // Obtener la respuesta
+            int content_length = esp_http_client_get_content_length(client);
+            if (content_length > 0) {
+                char *buffer = malloc(content_length + 1);
+                if (buffer) {
+                    int read_len = esp_http_client_read(client, buffer, content_length);
+                    if (read_len > 0) {
+                        buffer[read_len] = 0;
+                        
+                        // Parsear JSON
+                        cJSON *root = cJSON_Parse(buffer);
+                        if (root) {
+                            cJSON *cedula = cJSON_GetObjectItem(root, "cedula");
+                            cJSON *admin = cJSON_GetObjectItem(root, "admin");
+                            
+                            if (cedula && cedula->valuestring) {
+                                strncpy(worker_data->cedula, cedula->valuestring, sizeof(worker_data->cedula) - 1);
+                                worker_data->cedula[sizeof(worker_data->cedula) - 1] = '\0';
+                            }
+                            
+                            if (admin) {
+                                worker_data->admin = admin->valueint ? true : false;
+                            }
+                            
+                            cJSON_Delete(root);
+                            free(buffer);
+                            esp_http_client_cleanup(client);
+                            return ESP_OK;
+                        }
+                    }
+                    free(buffer);
+                }
+            }
+        } else if (status_code == 404) {
+            ESP_LOGE(TAG, "Worker ID not found");
+            esp_http_client_cleanup(client);
+            return ESP_ERR_NOT_FOUND;
+        }
+    }
+
+    esp_http_client_cleanup(client);
+    return ESP_FAIL;
+}
+
+// Modificar la función firebase_task para incluir la verificación
+void firebase_task(void *pvParameters) {
+    // Esperar a que el WiFi esté conectado
+    vTaskDelay(pdMS_TO_TICKS(5000));
+
+    // ID del trabajador a buscar
+    const char* worker_id = "ID1"; // Reemplaza con el ID que quieras buscar
+    trabajador_data_t worker_data = {0};
+
+    while (1) {
+        // Primero verificar si el trabajador existe y obtener sus datos
+        esp_err_t worker_err = get_worker_data(worker_id, &worker_data);
+        
+        if (worker_err == ESP_OK) {
+            // Mostrar los datos del trabajador
+            ESP_LOGI(TAG, "Trabajador encontrado:");
+            ESP_LOGI(TAG, "Cédula: %s", worker_data.cedula);
+            ESP_LOGI(TAG, "Admin: %s", worker_data.admin ? "Sí" : "No");
+
+            // Solo si el trabajador existe, procedemos a enviar los datos a ID_FECHA
+            firebase_data_t data = {
+                .id = 7
+            };
+            get_timestamp(data.fecha, sizeof(data.fecha));
+
+            char *json_data = create_json_data(&data);
+            if (json_data) {
+                ESP_LOGI(TAG, "Sending data: %s", json_data);
+                esp_err_t err = send_to_firebase(json_data);
+                free(json_data);
+
+                if (err != ESP_OK) {
+                    ESP_LOGE(TAG, "Failed to send data to Firebase");
+                }
+            }
+        } else {
+            ESP_LOGE(TAG, "Worker not found or error getting worker data");
+        }
+
+        // Esperar 1 minuto antes de la siguiente actualización
+        vTaskDelay(pdMS_TO_TICKS(60000));
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Añade estas líneas después de las definiciones de estructuras existentes y antes de cualquier función
+
+typedef struct {
+    char cedula[20];
+    bool admin;
+} trabajador_data_t;
+
+// Prototipo de la función
+esp_err_t get_worker_data(const char* worker_id, trabajador_data_t* worker_data);
+
+// El resto de tus funciones existentes aquí...
+
+// Implementación de get_worker_data
+esp_err_t get_worker_data(const char* worker_id, trabajador_data_t* worker_data) {
+    char url[512];
+    snprintf(url, sizeof(url), "%s/trabajadores/%s.json", FIREBASE_DATABASE_URL, worker_id);
+    
+    esp_http_client_config_t config = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .timeout_ms = 10000,
+        .skip_cert_common_name_check = true,
+        .event_handler = _http_event_handler,
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) {
+        ESP_LOGE(TAG, "Failed to initialize HTTP client");
+        return ESP_FAIL;
+    }
+
+    esp_err_t err = esp_http_client_perform(client);
+    if (err == ESP_OK) {
+        int status_code = esp_http_client_get_status_code(client);
+        if (status_code == 200) {
+            // Obtener la respuesta
+            int content_length = esp_http_client_get_content_length(client);
+            if (content_length > 0) {
+                char *buffer = malloc(content_length + 1);
+                if (buffer) {
+                    int read_len = esp_http_client_read(client, buffer, content_length);
+                    if (read_len > 0) {
+                        buffer[read_len] = 0;
+                        
+                        // Parsear JSON
+                        cJSON *root = cJSON_Parse(buffer);
+                        if (root) {
+                            cJSON *cedula = cJSON_GetObjectItem(root, "cedula");
+                            cJSON *admin = cJSON_GetObjectItem(root, "admin");
+                            
+                            if (cedula && cedula->valuestring) {
+                                strncpy(worker_data->cedula, cedula->valuestring, sizeof(worker_data->cedula) - 1);
+                                worker_data->cedula[sizeof(worker_data->cedula) - 1] = '\0';
+                            }
+                            
+                            if (admin) {
+                                worker_data->admin = admin->valueint ? true : false;
+                            }
+                            
+                            cJSON_Delete(root);
+                            free(buffer);
+                            esp_http_client_cleanup(client);
+                            return ESP_OK;
+                        }
+                    }
+                    free(buffer);
+                }
+            }
+        } else if (status_code == 404) {
+            ESP_LOGE(TAG, "Worker ID not found");
+            esp_http_client_cleanup(client);
+            return ESP_ERR_NOT_FOUND;
+        }
+    }
+
+    esp_http_client_cleanup(client);
+    return ESP_FAIL;
+}
+
+void firebase_task(void *pvParameters) {
+    // Esperar a que el WiFi esté conectado
+    vTaskDelay(pdMS_TO_TICKS(5000));
+
+    // ID del trabajador a buscar
+    const char* worker_id = "ID1"; // Reemplaza con el ID que quieras buscar
+    trabajador_data_t worker_data = {0};
+
+    while (1) {
+        // Primero verificar si el trabajador existe y obtener sus datos
+        esp_err_t worker_err = get_worker_data(worker_id, &worker_data);
+        
+        if (worker_err == ESP_OK) {
+            // Mostrar los datos del trabajador
+            ESP_LOGI(TAG, "Trabajador encontrado:");
+            ESP_LOGI(TAG, "Cédula: %s", worker_data.cedula);
+            ESP_LOGI(TAG, "Admin: %s", worker_data.admin ? "Sí" : "No");
+
+            // Solo si el trabajador existe, procedemos a enviar los datos a ID_FECHA
+            firebase_data_t data = {
+                .id = 7
+            };
+            get_timestamp(data.fecha, sizeof(data.fecha));
+
+            char *json_data = create_json_data(&data);
+            if (json_data) {
+                ESP_LOGI(TAG, "Sending data: %s", json_data);
+                esp_err_t err = send_to_firebase(json_data);
+                free(json_data);
+
+                if (err != ESP_OK) {
+                    ESP_LOGE(TAG, "Failed to send data to Firebase");
+                }
+            }
+        } else {
+            ESP_LOGE(TAG, "Worker not found or error getting worker data");
+        }
+
+        // Esperar 1 minuto antes de la siguiente actualización
+        vTaskDelay(pdMS_TO_TICKS(60000));
+    }
+}
+
+
+
+
+
+
+
+
+
+
+// Estructura para almacenar la respuesta HTTP
+typedef struct {
+    char *data;
+    size_t size;
+} http_response_t;
+
+// Manejador de eventos HTTP modificado
+esp_err_t _http_event_handler(esp_http_client_event_t *evt)
+{
+    http_response_t *response = (http_response_t *)evt->user_data;
+    
+    switch(evt->event_id) {
+        case HTTP_EVENT_ON_DATA:
+            // Realocamos memoria para los nuevos datos
+            if (!response->data) {
+                response->data = (char *)malloc(evt->data_len + 1);
+            } else {
+                response->data = (char *)realloc(response->data, response->size + evt->data_len + 1);
+            }
+            
+            if (!response->data) {
+                ESP_LOGE(TAG, "Failed to allocate memory for response data");
+                return ESP_FAIL;
+            }
+            
+            // Copiamos los nuevos datos
+            memcpy(response->data + response->size, evt->data, evt->data_len);
+            response->size += evt->data_len;
+            response->data[response->size] = 0; // Null terminator
+            break;
+            
+        case HTTP_EVENT_ON_FINISH:
+            ESP_LOGI(TAG, "HTTP request finished");
+            break;
+            
+        default:
+            break;
+    }
+    return ESP_OK;
+}
+
+esp_err_t get_worker_data(const char* worker_id, trabajador_data_t* worker_data) {
+    char url[512];
+    snprintf(url, sizeof(url), "%s/trabajadores/%s.json", FIREBASE_DATABASE_URL, worker_id);
+    ESP_LOGI(TAG, "Requesting URL: %s", url);
+    
+    // Inicializamos la estructura de respuesta
+    http_response_t response = {
+        .data = NULL,
+        .size = 0
+    };
+    
+    esp_http_client_config_t config = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .timeout_ms = 10000,
+        .skip_cert_common_name_check = true,
+        .event_handler = _http_event_handler,
+        .user_data = &response  // Pasamos la estructura de respuesta al manejador
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) {
+        ESP_LOGE(TAG, "Failed to initialize HTTP client");
+        return ESP_FAIL;
+    }
+
+    esp_err_t err = esp_http_client_perform(client);
+    esp_http_client_cleanup(client);
+    
+    if (err != ESP_OK) {
+        if (response.data) free(response.data);
+        ESP_LOGE(TAG, "HTTP GET request failed: %s", esp_err_to_name(err));
+        return ESP_FAIL;
+    }
+
+    if (!response.data) {
+        ESP_LOGE(TAG, "No data received");
+        return ESP_FAIL;
+    }
+
+    ESP_LOGI(TAG, "Received data: %s", response.data);
+
+    // Parsear JSON
+    cJSON *root = cJSON_Parse(response.data);
+    if (!root) {
+        ESP_LOGE(TAG, "Failed to parse JSON");
+        free(response.data);
+        return ESP_FAIL;
+    }
+
+    // Obtener campos
+    cJSON *cedula = cJSON_GetObjectItem(root, "cedula");
+    cJSON *admin = cJSON_GetObjectItem(root, "admin");
+
+    if (!cedula || !cedula->valuestring) {
+        ESP_LOGE(TAG, "Missing or invalid cedula field");
+        cJSON_Delete(root);
+        free(response.data);
+        return ESP_FAIL;
+    }
+
+    // Copiar datos
+    strncpy(worker_data->cedula, cedula->valuestring, sizeof(worker_data->cedula) - 1);
+    worker_data->cedula[sizeof(worker_data->cedula) - 1] = '\0';
+    worker_data->admin = (admin && cJSON_IsTrue(admin));
+
+    ESP_LOGI(TAG, "Successfully parsed - Cedula: %s, Admin: %d", 
+             worker_data->cedula, worker_data->admin);
+
+    // Limpieza
+    cJSON_Delete(root);
+    free(response.data);
+    return ESP_OK;
+}
+
+// Modificamos también la tarea firebase_task para mejor manejo de errores
+void firebase_task(void *pvParameters) {
+    // Esperar a que el WiFi esté conectado
+    vTaskDelay(pdMS_TO_TICKS(5000));
+
+    const char* worker_id = "ID1";
+    trabajador_data_t worker_data = {0};
+    int retry_count = 0;
+    const int max_retries = 3;
+
+    while (1) {
+        ESP_LOGI(TAG, "Attempting to get worker data for ID: %s (attempt %d)", worker_id, retry_count + 1);
+        
+        esp_err_t worker_err = get_worker_data(worker_id, &worker_data);
+        
+        if (worker_err == ESP_OK) {
+            retry_count = 0;  // Reset retry counter on success
+            ESP_LOGI(TAG, "Worker found - Cédula: %s, Admin: %s", 
+                worker_data.cedula, 
+                worker_data.admin ? "Sí" : "No");
+
+            // Proceder con el envío de datos
+            firebase_data_t data = {
+                .id = 7
+            };
+            get_timestamp(data.fecha, sizeof(data.fecha));
+
+            char *json_data = create_json_data(&data);
+            if (json_data) {
+                ESP_LOGI(TAG, "Sending data: %s", json_data);
+                esp_err_t err = send_to_firebase(json_data);
+                
+                if (err != ESP_OK) {
+                    ESP_LOGE(TAG, "Failed to send data to Firebase: %s", esp_err_to_name(err));
+                }
+                free(json_data);
+            }
+        } else {
+            retry_count++;
+            if (retry_count >= max_retries) {
+                ESP_LOGE(TAG, "Failed to get worker data after %d attempts, waiting longer...", max_retries);
+                vTaskDelay(pdMS_TO_TICKS(300000));  // Wait 5 minutes before next retry
+                retry_count = 0;
+            } else {
+                vTaskDelay(pdMS_TO_TICKS(5000));  // Wait 5 seconds before retry
+                continue;
+            }
+        }
+
+        // Esperar antes de la siguiente iteración
+        vTaskDelay(pdMS_TO_TICKS(60000));
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Estructura global para la respuesta HTTP
+typedef struct {
+    char *data;
+    size_t size;
+    bool is_sending;  // Flag para distinguir entre envío y recepción
+} http_response_t;
+
+esp_err_t _http_event_handler(esp_http_client_event_t *evt)
+{
+    http_response_t *response = (http_response_t *)evt->user_data;
+    if (response == NULL) {
+        ESP_LOGE(TAG, "User data is NULL");
+        return ESP_FAIL;
+    }
+
+    switch(evt->event_id) {
+        case HTTP_EVENT_ON_DATA:
+            if (!response->is_sending) {  // Solo procesar datos si estamos recibiendo
+                if (!response->data) {
+                    response->data = (char *)malloc(evt->data_len + 1);
+                    if (response->data == NULL) {
+                        ESP_LOGE(TAG, "Failed to allocate memory");
+                        return ESP_FAIL;
+                    }
+                    response->size = 0;
+                } else {
+                    char *new_data = (char *)realloc(response->data, response->size + evt->data_len + 1);
+                    if (new_data == NULL) {
+                        ESP_LOGE(TAG, "Failed to reallocate memory");
+                        free(response->data);
+                        response->data = NULL;
+                        response->size = 0;
+                        return ESP_FAIL;
+                    }
+                    response->data = new_data;
+                }
+                
+                if (evt->data && evt->data_len > 0) {
+                    memcpy(response->data + response->size, evt->data, evt->data_len);
+                    response->size += evt->data_len;
+                    response->data[response->size] = 0;
+                }
+            }
+            break;
+            
+        case HTTP_EVENT_ON_FINISH:
+            ESP_LOGI(TAG, "HTTP request finished");
+            break;
+            
+        case HTTP_EVENT_DISCONNECTED:
+            ESP_LOGI(TAG, "HTTP_EVENT_DISCONNECTED");
+            if (response->data != NULL && !response->is_sending) {
+                free(response->data);
+                response->data = NULL;
+                response->size = 0;
+            }
+            break;
+            
+        default:
+            break;
+    }
+    return ESP_OK;
+}
+
+esp_err_t send_to_firebase(const char *json_data) {
+    char url[512];
+    snprintf(url, sizeof(url), "%s%s/.json", FIREBASE_DATABASE_URL, FIREBASE_PATH);
+    ESP_LOGI(TAG, "Sending to URL: %s", url);
+
+    http_response_t response = {
+        .data = NULL,
+        .size = 0,
+        .is_sending = true  // Indicamos que esta es una operación de envío
+    };
+
+    esp_http_client_config_t config = {
+        .url = url,
+        .method = HTTP_METHOD_POST,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .timeout_ms = 10000,
+        .skip_cert_common_name_check = true,
+        .event_handler = _http_event_handler,
+        .user_data = &response
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) {
+        ESP_LOGE(TAG, "Failed to initialize HTTP client");
+        return ESP_FAIL;
+    }
+
+    esp_http_client_set_header(client, "Content-Type", "application/json");
+    
+    ESP_LOGI(TAG, "Setting POST field: %s", json_data);
+    esp_err_t err = esp_http_client_set_post_field(client, json_data, strlen(json_data));
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to set POST data");
+        esp_http_client_cleanup(client);
+        return err;
+    }
+
+    err = esp_http_client_perform(client);
+    if (err == ESP_OK) {
+        int status_code = esp_http_client_get_status_code(client);
+        ESP_LOGI(TAG, "HTTP POST Status = %d", status_code);
+    } else {
+        ESP_LOGE(TAG, "HTTP POST request failed: %s", esp_err_to_name(err));
+    }
+
+    esp_http_client_cleanup(client);
+    return err;
+}
+
+esp_err_t get_worker_data(const char* worker_id, trabajador_data_t* worker_data) {
+    char url[512];
+    snprintf(url, sizeof(url), "%s/trabajadores/%s.json", FIREBASE_DATABASE_URL, worker_id);
+    ESP_LOGI(TAG, "Requesting URL: %s", url);
+    
+    http_response_t response = {
+        .data = NULL,
+        .size = 0,
+        .is_sending = false  // Indicamos que esta es una operación de recepción
+    };
+    
+    esp_http_client_config_t config = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .timeout_ms = 10000,
+        .skip_cert_common_name_check = true,
+        .event_handler = _http_event_handler,
+        .user_data = &response
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) {
+        ESP_LOGE(TAG, "Failed to initialize HTTP client");
+        return ESP_FAIL;
+    }
+
+    esp_err_t err = esp_http_client_perform(client);
+    esp_http_client_cleanup(client);
+    
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "HTTP GET request failed: %s", esp_err_to_name(err));
+        if (response.data) free(response.data);
+        return ESP_FAIL;
+    }
+
+    if (!response.data) {
+        ESP_LOGE(TAG, "No data received");
+        return ESP_FAIL;
+    }
+
+    ESP_LOGI(TAG, "Received data: %s", response.data);
+
+    cJSON *root = cJSON_Parse(response.data);
+    if (!root) {
+        ESP_LOGE(TAG, "Failed to parse JSON");
+        free(response.data);
+        return ESP_FAIL;
+    }
+
+    cJSON *cedula = cJSON_GetObjectItem(root, "cedula");
+    cJSON *admin = cJSON_GetObjectItem(root, "admin");
+
+    if (!cedula || !cedula->valuestring) {
+        ESP_LOGE(TAG, "Missing or invalid cedula field");
+        cJSON_Delete(root);
+        free(response.data);
+        return ESP_FAIL;
+    }
+
+    strncpy(worker_data->cedula, cedula->valuestring, sizeof(worker_data->cedula) - 1);
+    worker_data->cedula[sizeof(worker_data->cedula) - 1] = '\0';
+    worker_data->admin = (admin && cJSON_IsTrue(admin));
+
+    ESP_LOGI(TAG, "Successfully parsed - Cedula: %s, Admin: %d", 
+             worker_data->cedula, worker_data->admin);
+
+    cJSON_Delete(root);
+    free(response.data);
+    return ESP_OK;
+}
+
+
+
+
+
+
+
+
+
+
+typedef struct {
+    char *data;
+    size_t size;
+    bool is_sending;
+    bool is_data_complete;
+} http_response_t;
+
+esp_err_t _http_event_handler(esp_http_client_event_t *evt)
+{
+    http_response_t *response = (http_response_t *)evt->user_data;
+    if (response == NULL) {
+        ESP_LOGE(TAG, "User data is NULL");
+        return ESP_FAIL;
+    }
+
+    switch(evt->event_id) {
+        case HTTP_EVENT_ON_CONNECTED:
+            ESP_LOGI(TAG, "HTTP_EVENT_ON_CONNECTED");
+            break;
+            
+        case HTTP_EVENT_HEADER_SENT:
+            ESP_LOGI(TAG, "HTTP_EVENT_HEADER_SENT");
+            break;
+
+        case HTTP_EVENT_ON_HEADER:
+            ESP_LOGI(TAG, "HTTP_EVENT_ON_HEADER, key=%s, value=%s", evt->header_key, evt->header_value);
+            break;
+
+        case HTTP_EVENT_ON_DATA:
+            ESP_LOGI(TAG, "HTTP_EVENT_ON_DATA, len=%d", evt->data_len);
+            if (!response->is_sending) {
+                if (!response->data) {
+                    response->data = (char *)malloc(evt->data_len + 1);
+                    if (response->data == NULL) {
+                        ESP_LOGE(TAG, "Failed to allocate memory");
+                        return ESP_FAIL;
+                    }
+                    response->size = 0;
+                } else {
+                    char *new_data = (char *)realloc(response->data, response->size + evt->data_len + 1);
+                    if (new_data == NULL) {
+                        ESP_LOGE(TAG, "Failed to reallocate memory");
+                        free(response->data);
+                        response->data = NULL;
+                        response->size = 0;
+                        return ESP_FAIL;
+                    }
+                    response->data = new_data;
+                }
+                
+                memcpy(response->data + response->size, evt->data, evt->data_len);
+                response->size += evt->data_len;
+                response->data[response->size] = 0;
+                ESP_LOGI(TAG, "Accumulated data (%d bytes): %s", response->size, response->data);
+            }
+            break;
+            
+        case HTTP_EVENT_ON_FINISH:
+            ESP_LOGI(TAG, "HTTP_EVENT_ON_FINISH");
+            if (response->data && response->size > 0) {
+                response->is_data_complete = true;
+            }
+            break;
+            
+        case HTTP_EVENT_DISCONNECTED:
+            ESP_LOGI(TAG, "HTTP_EVENT_DISCONNECTED");
+            if (response->data && !response->is_data_complete) {
+                free(response->data);
+                response->data = NULL;
+                response->size = 0;
+            }
+            break;
+            
+        default:
+            ESP_LOGI(TAG, "HTTP_EVENT_UNKNOWN");
+            break;
+    }
+    return ESP_OK;
+}
+
+esp_err_t get_worker_data(const char* worker_id, trabajador_data_t* worker_data) {
+    char url[512];
+    snprintf(url, sizeof(url), "%s/trabajadores/%s.json", FIREBASE_DATABASE_URL, worker_id);
+    ESP_LOGI(TAG, "Requesting URL: %s", url);
+    
+    http_response_t response = {
+        .data = NULL,
+        .size = 0,
+        .is_sending = false,
+        .is_data_complete = false
+    };
+    
+    esp_http_client_config_t config = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .timeout_ms = 20000,  // Aumentado el timeout
+        .skip_cert_common_name_check = true,
+        .event_handler = _http_event_handler,
+        .user_data = &response,
+        .buffer_size = 2048,
+        .buffer_size_tx = 2048
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) {
+        ESP_LOGE(TAG, "Failed to initialize HTTP client");
+        return ESP_FAIL;
+    }
+
+    // Configurar headers específicos
+    esp_http_client_set_header(client, "Accept", "application/json");
+    esp_http_client_set_header(client, "Content-Type", "application/json");
+
+    esp_err_t err = esp_http_client_perform(client);
+    
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "HTTP GET request failed: %s", esp_err_to_name(err));
+        if (response.data) free(response.data);
+        esp_http_client_cleanup(client);
+        return ESP_FAIL;
+    }
+
+    int status_code = esp_http_client_get_status_code(client);
+    ESP_LOGI(TAG, "HTTP Status = %d", status_code);
+
+    esp_http_client_cleanup(client);
+
+    if (!response.data || !response.is_data_complete) {
+        ESP_LOGE(TAG, "No complete data received");
+        if (response.data) free(response.data);
+        return ESP_FAIL;
+    }
+
+    ESP_LOGI(TAG, "Final received data: %s", response.data);
+
+    cJSON *root = cJSON_Parse(response.data);
+    if (!root) {
+        ESP_LOGE(TAG, "Failed to parse JSON");
+        free(response.data);
+        return ESP_FAIL;
+    }
+
+    cJSON *cedula = cJSON_GetObjectItem(root, "cedula");
+    cJSON *admin = cJSON_GetObjectItem(root, "admin");
+
+    if (!cedula || !cedula->valuestring) {
+        ESP_LOGE(TAG, "Missing or invalid cedula field");
+        cJSON_Delete(root);
+        free(response.data);
+        return ESP_FAIL;
+    }
+
+    strncpy(worker_data->cedula, cedula->valuestring, sizeof(worker_data->cedula) - 1);
+    worker_data->cedula[sizeof(worker_data->cedula) - 1] = '\0';
+    worker_data->admin = (admin && cJSON_IsTrue(admin));
+
+    ESP_LOGI(TAG, "Successfully parsed - Cedula: %s, Admin: %d", 
+             worker_data->cedula, worker_data->admin);
+
+    cJSON_Delete(root);
+    free(response.data);
+    return ESP_OK;
+}
+
+
+
+
+
+
+
+hola, necesito disenar una pagina web, debe tener lo siguiente, se deben mostrar en panatalla dos tablas con datos.
+
+la primera tabla se llama ID_FECHA, posee dos columnas una se llama "id", la otra se llama "fecha".
+
+la segunda tabase llama trabajadores posee las siguienes columnas, "cedula" y admin.
+
+agrega un mensaje de bienvenida, y dime ademas agrega un mensaje llamdo entradas a cenditel
+
+debe estar conectada a una base de datos que tengo con la herramienta realtime database de firebase.
+
+hazla con nodeJv, dame un paso a paso de coo hacer esto.
+
+ademas la informacion de mi proyecto de firebase es la siguiente:
+
+
+"type": "service_account",   
+"project_id": "fire-enero",   
+"private_key_id": "96e3c6d75173fc5995f7b24dcdd15f9994c70493"",   
+"private_key": ""-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCtYvx2NGJqL7kf\n3Xu/ANP/+XoytVcfyZ0THYpt44KiQSKUP8/34qO0r44w/FjOiMlYr3JPhyyziW7N\nyvkDpm0KQSoBMoP8K0Y50PsUlsNFH79heZMf4SWsNvJJOzGglfuo57yxntavVJF9\nVtbt/7DEh6knZsC+S5SOWmgunEedWgBpByIdm+YsM4juRK1n9mQvK4lq1ekQ+ue9\nrlhyuDR7AYDj9R6X7ljxkSxT/1fp544fY8wsoOhB2eMvjEPQ8xFLB8bRTLEWb5Sr\nUftLDA5P+hUUgAe87cRYSbqFMo+LySJNnE6rLX4AasmhfI6cdgW9j8FsuN1kS90E\nmsJs9jclAgMBAAECggEAGKiZwBPeJTzpRqNgrH7pJ5/q5ZhNrjslqCjM3aj8FKhP\nyyayJI5qetF21vekh6cDf6XgC3htfpEenYzu0jqSimFPIIF3LN9YqvNSKhDw730+\n4hWAu4lxKqdb2NdezPhXpKNkfhxZavELifhWM93n3WNvxqdB5S5pj79CztIyCyob\n/st+O2cTYBOjnzEkFxygR/YNiBAOQOLQZdGoXtQ/MolGRdWAnhGluD00VXbh6zMp\nprDY/ZIcRNiQXutCnesNO9V6CbSGI4krOwXJTdSFBcBU0jdbm/R3gt4oxZD9nhcs\nuR4a8Ble3QDZp/4TpOQ2ukLVdM7zhE9TAHuP6zZlQQKBgQDlGdSFscq+k3TAGRHu\nUOhb8itb4hFbqzieFKo5T/niEmzXC+Ae2XKXXcvBFV/yWDMoIXygsvHVDWYUxIKt\nLEusMfPC76IlYzCMKCvudcLxC9KgKjyZ8XGP+vOQjKJjmP4C8X9gv5XMHrXh49bX\nn4gh/q1mQRqfaN3sTP0igfuQoQKBgQDBvohmwTqXHpogDopsy0FpMSrRzqdKwIUE\nKq7jbJxmdwPaORlsI1UhbJQrdpDNNgwaPmFZTh6XvrHt4ZslM8pCXrMXCMbMkvN6\n0mqAQdnkuCYDQhF/+A+ahDXjHYaRL+XkwJpy8qgbZaYqSEb6yh7U1QU3+2rQ8oVf\nz2ZZ9B3kBQKBgQDcrDKuzIAzbSkp13wUB06pMexdxrVdjOEuM017gvN4tLKtuLya\nOm1MK4aVZxdSAW7VGtxGldamlw9ataYBVAdXx426mMOgK5iZiCA4wqmRMQgiSkyx\nI4V1YA23kB7ivHz/LMq60A9j27jp6mIIs5uW0w8GzXLtVT9d2xKAaJ99wQKBgDWS\nAlMvMI0ieAlPG/VTCiYU4zsaAeXIb78kMjFOEby/QcBwM1hUOLDCPgH6ibVEMXp8\nLxyrXgglQTt+OxDBTjalyq0ezyE3rL0UO0B1dNMqG9CgzwfsRhw6XFANFO1GKjHj\nE5GfCN5yb8yXKZEkm/vLXuMI0JMvy7MfPLS4rB8lAoGAITk12qDfogkEDuIfGZh0\nLX3XAJJLvrBWWmkwssFOXcT8+pKfxz70QcDGsSDsb7aJF7XTCxB0wIvE30Zk/p4X\naBoim796QnGNa/nlGPmgAilq38ftmTDhnmIMKFiGDps65l2viLx7K78tCld/skxT\nEkEPfM8qK1xTZd3emt2l0FA=\n-----END PRIVATE KEY-----\n"",   
+"client_email": "firebase-adminsdk-lnkt0@fir-enero.iam.gserviceaccount.com",   
+"client_id": "115179887540414514898",  
+
+
+y las reglas de mi realtime database son:
+{
+  "rules": {
+    "ID_FECHA": {
+      ".read": "now < 1738987200000",  // 2025-02-08
+      ".write": "now < 1738987200000",  // 2025-02-8
+      //".indexOn": ["timestamp", "id"]   // Permite indexar por estos campos
+    },
+    "trabajadores": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}
+
+
+por favor dame el paso a paso de como crear la pagina web con los requisitos que te pase por favor.

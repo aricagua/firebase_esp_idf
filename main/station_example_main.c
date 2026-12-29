@@ -22,8 +22,8 @@
  #include "esp_sntp.h"   
  
  // WiFi Configuration
- #define WIFI_SSID      "OMAR"
- #define WIFI_PASS      "Rojo600_"
+ #define WIFI_SSID      "YOUR_WIFI_SSID"
+ #define WIFI_PASS      "YOUR_WIFI_PASSWORD"
  #define WIFI_MAXIMUM_RETRY  5
  
  // Firebase Configuration
